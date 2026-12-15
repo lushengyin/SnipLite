@@ -1,6 +1,10 @@
-# SnipLite
+<p align="center">
+  <img src="docs/images/app-icon.png" width="180" alt="SnipLite 图标">
+</p>
 
-轻量、原生的 macOS 截图与贴图工具。菜单栏常驻，只做截图相关的事，不占后台资源。
+<h1 align="center">SnipLite</h1>
+
+<p align="center">轻量、原生的 macOS 截图与贴图工具。菜单栏常驻，只做截图相关的事，不占后台资源。</p>
 
 ## 界面预览
 
