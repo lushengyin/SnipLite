@@ -322,7 +322,11 @@ final class PinContentView: NSView {
         if event.modifierFlags.contains(.command) {
             pin.adjustOpacity(event.scrollingDeltaY > 0 ? 0.1 : -0.1)
         } else if SettingsStore.shared.settings.pinWheelZoom {
-            let factor = event.scrollingDeltaY > 0 ? 1.1 : 0.9
+            // 触控板的惯性滚动不继续触发缩放，松手即停
+            guard event.momentumPhase.isEmpty else { return }
+            let factor = PinZoomCurve.factor(deltaY: event.scrollingDeltaY,
+                                             hasPreciseScrollingDeltas: event.hasPreciseScrollingDeltas)
+            guard factor != 1 else { return }
             pin.applyZoom(factor, around: NSEvent.mouseLocation)
         }
     }
