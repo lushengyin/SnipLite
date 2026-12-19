@@ -52,7 +52,9 @@ final class OcrResultPanel: NSPanel {
         textView.textContainer?.widthTracksTextView = true
         textView.frame = NSRect(x: 0, y: 0, width: 360, height: 190)
         textView.onEscape = { [weak self] in self?.close() }
+        textView.onCopy = { [weak self] in self?.copySelection() }
         scroll.documentView = textView
+        initialFirstResponder = textView
 
         content.addSubview(scroll)
 
@@ -70,6 +72,32 @@ final class OcrResultPanel: NSPanel {
         close.frame = NSRect(x: 300, y: 10, width: 90, height: 28)
         close.autoresizingMask = [.minXMargin, .maxYMargin]
         content.addSubview(close)
+    }
+
+    override func makeKeyAndOrderFront(_ sender: Any?) {
+        super.makeKeyAndOrderFront(sender)
+        makeFirstResponder(textView)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags
+        if flags.contains(.command), !flags.contains(.option), !flags.contains(.control),
+           let key = event.charactersIgnoringModifiers?.lowercased() {
+            switch key {
+            case "c":
+                copySelection()
+                return true
+            case "a":
+                textView.selectAll(nil)
+                return true
+            case "w":
+                close()
+                return true
+            default:
+                break
+            }
+        }
+        return super.performKeyEquivalent(with: event)
     }
 
     func selectAllText() {
@@ -102,11 +130,27 @@ final class OcrResultPanel: NSPanel {
 
 final class OcrTextView: NSTextView {
     var onEscape: (() -> Void)?
+    var onCopy: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53 {
             onEscape?()
             return
+        }
+        if event.modifierFlags.contains(.command),
+           !event.modifierFlags.contains(.option),
+           !event.modifierFlags.contains(.control),
+           let key = event.charactersIgnoringModifiers?.lowercased() {
+            switch key {
+            case "c":
+                onCopy?()
+                return
+            case "a":
+                selectAll(nil)
+                return
+            default:
+                break
+            }
         }
         super.keyDown(with: event)
     }
