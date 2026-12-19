@@ -38,10 +38,18 @@ final class CaptureSession {
     let settings: AppSettings
     let capturedImage: CGImage
 
-    private(set) var selection: CGRect?
+    private(set) var selection: CGRect? {
+        didSet {
+            if selection != oldValue { invalidateCursorRects() }
+        }
+    }
     private(set) var hoverPoint: CGPoint?
     private(set) var hoverTarget: CGRect?
-    private(set) var dragMode: DragMode = .none
+    private(set) var dragMode: DragMode = .none {
+        didSet {
+            if dragMode != oldValue { invalidateCursorRects() }
+        }
+    }
     private(set) var altPressed = false
     private(set) var shiftPressed = false
 
@@ -111,6 +119,9 @@ final class CaptureSession {
     private var pressTarget: CGRect?
     private var lastTargetUpdate = Date.distantPast
     private var didFinish = false
+
+    var selectionHandleRadius: CGFloat { model.handleRadius }
+    var selectionEdgeGrabWidth: CGFloat { model.edgeGrabWidth }
 
     private init(mode: CaptureMode, desktop: CapturedDesktop, settings: AppSettings,
                  preset: CGRect?, autoCopy: Bool) {
@@ -215,6 +226,13 @@ final class CaptureSession {
 
     func redraw() {
         for window in windows { window.contentView?.needsDisplay = true }
+    }
+
+    private func invalidateCursorRects() {
+        for window in windows {
+            guard let view = window.contentView else { continue }
+            window.invalidateCursorRects(for: view)
+        }
     }
 
     // MARK: - 标注状态
@@ -385,7 +403,7 @@ final class CaptureSession {
         }
 
         if let selection {
-            if let handle = model.handle(at: point) {
+            if let handle = model.handle(at: point, in: selection) {
                 dragMode = .resizing
                 activeHandle = handle
                 originalSelection = selection
@@ -443,8 +461,8 @@ final class CaptureSession {
                 selection = model.moved(originalSelection, by: delta)
             }
         case .resizing:
-            if let activeHandle {
-                selection = model.resized(activeHandle, to: point)
+            if let activeHandle, let base = originalSelection {
+                selection = model.resized(activeHandle, of: base, to: point)
             }
         case .drawing:
             currentShape?.update(to: point)

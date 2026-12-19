@@ -118,39 +118,62 @@ final class SelectionModelTests: XCTestCase {
 
     func testHandleHitTest() {
         let selection = CGRect(x: 100, y: 100, width: 200, height: 100)
-        let model = SelectionModel(bounds: bounds, selection: selection, handleRadius: 8)
+        let model = SelectionModel(bounds: bounds, handleRadius: 8)
 
-        XCTAssertEqual(model.handle(at: CGPoint(x: 100, y: 100)), .topLeft)
-        XCTAssertEqual(model.handle(at: CGPoint(x: 300, y: 200)), .bottomRight)
-        XCTAssertEqual(model.handle(at: CGPoint(x: 200, y: 100)), .top)
-        XCTAssertNil(model.handle(at: CGPoint(x: 200, y: 150)))
-        XCTAssertNil(model.handle(at: CGPoint(x: 100, y: 60)))
+        XCTAssertEqual(model.handle(at: CGPoint(x: 100, y: 100), in: selection), .topLeft)
+        XCTAssertEqual(model.handle(at: CGPoint(x: 300, y: 200), in: selection), .bottomRight)
+        XCTAssertEqual(model.handle(at: CGPoint(x: 200, y: 100), in: selection), .top)
+        XCTAssertNil(model.handle(at: CGPoint(x: 200, y: 150), in: selection))
+        XCTAssertNil(model.handle(at: CGPoint(x: 100, y: 60), in: selection))
+    }
+
+    func testEdgeHitTest() {
+        let selection = CGRect(x: 100, y: 100, width: 200, height: 100)
+        let model = SelectionModel(bounds: bounds, handleRadius: 8, edgeGrabWidth: 8)
+
+        // 四条边线的任意位置都能拖动调整，而不只是中点控制点
+        XCTAssertEqual(model.handle(at: CGPoint(x: 160, y: 100), in: selection), .top)
+        XCTAssertEqual(model.handle(at: CGPoint(x: 230, y: 200), in: selection), .bottom)
+        XCTAssertEqual(model.handle(at: CGPoint(x: 100, y: 130), in: selection), .left)
+        XCTAssertEqual(model.handle(at: CGPoint(x: 300, y: 180), in: selection), .right)
+
+        // 边线外侧一点也在可拖动范围内
+        XCTAssertEqual(model.handle(at: CGPoint(x: 160, y: 96), in: selection), .top)
+        XCTAssertEqual(model.handle(at: CGPoint(x: 304, y: 160), in: selection), .right)
+
+        // 远离边线的内部仍用于移动选区，外部仍用于新建选区
+        XCTAssertNil(model.handle(at: CGPoint(x: 200, y: 150), in: selection))
+        XCTAssertNil(model.handle(at: CGPoint(x: 400, y: 150), in: selection))
+
+        // 拖动边线控制点直接改对应边
+        XCTAssertEqual(model.resized(.top, of: selection, to: CGPoint(x: 160, y: 70)),
+                       CGRect(x: 100, y: 70, width: 200, height: 130))
     }
 
     func testResizeBottomRight() {
         let selection = CGRect(x: 100, y: 100, width: 200, height: 100)
-        let model = SelectionModel(bounds: bounds, selection: selection)
-        let rect = model.resized(.bottomRight, to: CGPoint(x: 350, y: 260))
+        let model = SelectionModel(bounds: bounds)
+        let rect = model.resized(.bottomRight, of: selection, to: CGPoint(x: 350, y: 260))
         XCTAssertEqual(rect, CGRect(x: 100, y: 100, width: 250, height: 160))
     }
 
     func testResizeTopLeftKeepsOppositeCorner() {
         let selection = CGRect(x: 100, y: 100, width: 200, height: 100)
-        let model = SelectionModel(bounds: bounds, selection: selection)
-        let rect = model.resized(.topLeft, to: CGPoint(x: 60, y: 50))
+        let model = SelectionModel(bounds: bounds)
+        let rect = model.resized(.topLeft, of: selection, to: CGPoint(x: 60, y: 50))
         XCTAssertEqual(rect, CGRect(x: 60, y: 50, width: 240, height: 150))
     }
 
     func testResizeFlipsWhenCrossingOppositeCorner() {
         let selection = CGRect(x: 100, y: 100, width: 200, height: 100)
-        let model = SelectionModel(bounds: bounds, selection: selection)
-        let rect = model.resized(.topLeft, to: CGPoint(x: 500, y: 500))
+        let model = SelectionModel(bounds: bounds)
+        let rect = model.resized(.topLeft, of: selection, to: CGPoint(x: 500, y: 500))
         XCTAssertEqual(rect, CGRect(x: 300, y: 200, width: 200, height: 300))
     }
 
     func testMoveIsClamped() {
         let selection = CGRect(x: 100, y: 100, width: 200, height: 100)
-        let model = SelectionModel(bounds: bounds, selection: selection)
+        let model = SelectionModel(bounds: bounds)
         XCTAssertEqual(model.moved(selection, by: CGSize(width: -500, height: 0)).origin.x, 0)
         XCTAssertEqual(model.moved(selection, by: CGSize(width: 0, height: 800)).origin.y,
                        bounds.maxY - selection.height)

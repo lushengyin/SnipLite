@@ -20,16 +20,18 @@ public enum SelectionHandle: Int, CaseIterable, Sendable {
 }
 
 /// 选区几何运算。纯函数，方便单测；视图层只负责把事件坐标喂进来。
+/// 选区本身由会话持有，每次调用显式传入，避免模型和界面状态不同步。
 public struct SelectionModel: Sendable {
     public var bounds: CGRect
-    public var selection: CGRect?
     /// 控制点命中半径（点）。
     public var handleRadius: CGFloat
+    /// 选区四条边线的命中宽度（点，向边线两侧各延伸这么多）。
+    public var edgeGrabWidth: CGFloat
 
-    public init(bounds: CGRect, selection: CGRect? = nil, handleRadius: CGFloat = 8) {
+    public init(bounds: CGRect, handleRadius: CGFloat = 8, edgeGrabWidth: CGFloat = 8) {
         self.bounds = bounds
-        self.selection = selection
         self.handleRadius = handleRadius
+        self.edgeGrabWidth = edgeGrabWidth
     }
 
     public func normalized(_ a: CGPoint, _ b: CGPoint) -> CGRect {
@@ -62,8 +64,9 @@ public struct SelectionModel: Sendable {
         ]
     }
 
-    public func handle(at point: CGPoint) -> SelectionHandle? {
-        guard let selection, selection.width >= 1, selection.height >= 1 else { return nil }
+    public func handle(at point: CGPoint, in selection: CGRect) -> SelectionHandle? {
+        guard selection.width >= 1, selection.height >= 1 else { return nil }
+        // 先命中 8 个控制点，角点优先于边线
         var best: SelectionHandle?
         var bestDistance = handleRadius
         for (handle, center) in handles(for: selection) {
@@ -73,11 +76,23 @@ public struct SelectionModel: Sendable {
                 best = handle
             }
         }
-        return best
+        if let best { return best }
+
+        // 再命中四条边线：不用精确点到控制点，拖边缘就能调整
+        let withinX = point.x >= selection.minX && point.x <= selection.maxX
+        let withinY = point.y >= selection.minY && point.y <= selection.maxY
+        if withinX {
+            if abs(point.y - selection.minY) <= edgeGrabWidth { return .top }
+            if abs(point.y - selection.maxY) <= edgeGrabWidth { return .bottom }
+        }
+        if withinY {
+            if abs(point.x - selection.minX) <= edgeGrabWidth { return .left }
+            if abs(point.x - selection.maxX) <= edgeGrabWidth { return .right }
+        }
+        return nil
     }
 
-    public func resized(_ handle: SelectionHandle, to point: CGPoint) -> CGRect {
-        guard let selection else { return .zero }
+    public func resized(_ handle: SelectionHandle, of selection: CGRect, to point: CGPoint) -> CGRect {
         let p = clampedPoint(point)
         var minX = selection.minX, minY = selection.minY
         var maxX = selection.maxX, maxY = selection.maxY

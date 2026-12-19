@@ -613,6 +613,63 @@ final class SelectionView: NSView {
 
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .crosshair)
+
+        // 只有空闲或正在调整选区时，边缘/控制点才显示双向调整箭头
+        guard let selection = session.selection,
+              selection.width >= 1, selection.height >= 1,
+              session.dragMode == .none || session.dragMode == .resizing else { return }
+
+        let handleRadius = session.selectionHandleRadius
+        let edgeWidth = session.selectionEdgeGrabWidth
+        let minX = selection.minX, maxX = selection.maxX
+        let minY = selection.minY, maxY = selection.maxY
+
+        // 四条边线（避开四角，四角交给对角箭头）
+        let horizontalX = minX + handleRadius
+        let horizontalWidth = max(0, selection.width - handleRadius * 2)
+        let verticalY = minY + handleRadius
+        let verticalHeight = max(0, selection.height - handleRadius * 2)
+
+        addCursorRect(localRect(CGRect(x: horizontalX, y: minY - edgeWidth,
+                                       width: horizontalWidth, height: edgeWidth * 2)),
+                      cursor: resizeCursor(for: .top))
+        addCursorRect(localRect(CGRect(x: horizontalX, y: maxY - edgeWidth,
+                                       width: horizontalWidth, height: edgeWidth * 2)),
+                      cursor: resizeCursor(for: .bottom))
+        addCursorRect(localRect(CGRect(x: minX - edgeWidth, y: verticalY,
+                                       width: edgeWidth * 2, height: verticalHeight)),
+                      cursor: resizeCursor(for: .left))
+        addCursorRect(localRect(CGRect(x: maxX - edgeWidth, y: verticalY,
+                                       width: edgeWidth * 2, height: verticalHeight)),
+                      cursor: resizeCursor(for: .right))
+
+        // 四个角
+        let corners: [(SelectionHandle, CGPoint)] = [
+            (.topLeft, CGPoint(x: minX, y: minY)),
+            (.topRight, CGPoint(x: maxX, y: minY)),
+            (.bottomLeft, CGPoint(x: minX, y: maxY)),
+            (.bottomRight, CGPoint(x: maxX, y: maxY))
+        ]
+        for (handle, center) in corners {
+            let rect = CGRect(x: center.x - handleRadius, y: center.y - handleRadius,
+                              width: handleRadius * 2, height: handleRadius * 2)
+            addCursorRect(localRect(rect), cursor: resizeCursor(for: handle))
+        }
+    }
+
+    private func resizeCursor(for handle: SelectionHandle) -> NSCursor {
+        let position: NSCursor.FrameResizePosition
+        switch handle {
+        case .topLeft: position = .topLeft
+        case .top: position = .top
+        case .topRight: position = .topRight
+        case .right: position = .right
+        case .bottomRight: position = .bottomRight
+        case .bottom: position = .bottom
+        case .bottomLeft: position = .bottomLeft
+        case .left: position = .left
+        }
+        return NSCursor.frameResize(position: position, directions: .all)
     }
 }
 
